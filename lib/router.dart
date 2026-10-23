@@ -98,7 +98,9 @@ GoRouter router(Ref ref) => GoRouter(
                   parentNavigatorKey: _rootNavigatorKey,
                   pageBuilder: (context, state) => MaterialPage<void>(
                     key: state.pageKey,
-                    child: ContactEditPage(),
+                    child: ContactEditPage(
+                      preselectedGroups: state.extra as List<String>?,
+                    ),
                   ),
                 ),
                 GoRoute(

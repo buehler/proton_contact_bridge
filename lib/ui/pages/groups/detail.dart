@@ -83,6 +83,8 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
                 onSelect: _selectionMode ? _cancelSelection : _startSelection,
                 onRename: _showRenameSheet,
                 onDelete: () => _confirmDelete(contacts.value!.length),
+                onAdd: () =>
+                    context.push('/contacts/new', extra: <String>[_groupName]),
               ),
               Divider(height: 1, color: context.theme.divider),
               Expanded(
@@ -395,6 +397,7 @@ class _GroupDetailHeader extends StatelessWidget {
     required this.onSelect,
     required this.onRename,
     required this.onDelete,
+    required this.onAdd,
   });
 
   final String groupName;
@@ -407,6 +410,7 @@ class _GroupDetailHeader extends StatelessWidget {
   final VoidCallback onSelect;
   final VoidCallback onRename;
   final VoidCallback onDelete;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -422,30 +426,41 @@ class _GroupDetailHeader extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final theme = context.theme;
-              final selectionLabel = selectionMode ? 'Cancel' : 'Select';
-              final selectionSemanticLabel = selectionMode
-                  ? 'Cancel selection'
-                  : 'Select contacts';
-
-              double textButtonWidth(String label) {
-                final painter = TextPainter(
-                  text: TextSpan(text: label, style: theme.button),
-                  textDirection: Directionality.of(context),
-                  textScaler: MediaQuery.textScalerOf(context),
-                )..layout();
-                final width = painter.width + 2 * theme.spaceMd;
-                painter.dispose();
-                return width;
-              }
-
-              final identityWidth = 3 * theme.minimumTouchTarget;
-              final compact =
-                  constraints.maxWidth <
-                  identityWidth +
-                      2 * theme.minimumTouchTarget +
-                      theme.spaceSm +
-                      textButtonWidth('Edit') +
-                      textButtonWidth(selectionLabel);
+              final actions = [
+                (
+                  label: 'Add contact',
+                  icon: LucideIcons.userRoundPlus,
+                  enabled: actionsEnabled,
+                  onPressed: onAdd,
+                  color: theme.brandVault,
+                ),
+                (
+                  label: 'Edit group',
+                  icon: LucideIcons.pen,
+                  enabled: actionsEnabled,
+                  onPressed: onRename,
+                  color: theme.brandVault,
+                ),
+                (
+                  label: selectionMode ? 'Cancel selection' : 'Select contacts',
+                  icon: selectionMode
+                      ? LucideIcons.copyX
+                      : LucideIcons.copyCheck,
+                  enabled: selectionMode || selectionEnabled,
+                  onPressed: onSelect,
+                  color: theme.brandVault,
+                ),
+                (
+                  label: 'Delete group',
+                  icon: LucideIcons.trash2,
+                  enabled: actionsEnabled,
+                  onPressed: onDelete,
+                  color: theme.danger,
+                ),
+              ];
+              final useMenu = constraints.maxWidth <= 700;
+              final showLabels = constraints.maxWidth > 1050;
+              const menuWidth = 240.0;
 
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -471,44 +486,99 @@ class _GroupDetailHeader extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (compact) ...[
-                    KinCryptIconButton(
-                      icon: LucideIcons.pen,
-                      semanticLabel: 'Edit group',
-                      style: KinCryptIconButtonStyle.brand,
-                      enabled: actionsEnabled,
-                      onPressed: onRename,
-                    ),
-                    KinCryptIconButton(
-                      icon: selectionMode
-                          ? LucideIcons.x
-                          : LucideIcons.copyCheck,
-                      semanticLabel: selectionSemanticLabel,
-                      style: KinCryptIconButtonStyle.brand,
-                      enabled: selectionMode || selectionEnabled,
-                      onPressed: onSelect,
-                    ),
-                  ] else ...[
-                    KinCryptTextButton(
-                      label: 'Edit',
-                      semanticLabel: 'Edit group',
-                      enabled: actionsEnabled,
-                      onPressed: onRename,
-                    ),
-                    KinCryptTextButton(
-                      label: selectionLabel,
-                      semanticLabel: selectionSemanticLabel,
-                      enabled: selectionMode || selectionEnabled,
-                      onPressed: onSelect,
-                    ),
-                  ],
-                  KinCryptIconButton(
-                    icon: LucideIcons.trash2,
-                    semanticLabel: 'Delete group',
-                    style: KinCryptIconButtonStyle.danger,
-                    enabled: actionsEnabled,
-                    onPressed: onDelete,
-                  ),
+                  if (useMenu)
+                    MenuAnchor(
+                      crossAxisUnconstrained: false,
+                      alignmentOffset: Offset(-menuWidth, 0),
+                      style: MenuStyle(
+                        alignment: Alignment.bottomRight,
+                        visualDensity: VisualDensity.standard,
+                        fixedSize: WidgetStatePropertyAll(
+                          Size.fromWidth(menuWidth),
+                        ),
+                        padding: WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(vertical: theme.spaceXs),
+                        ),
+                        backgroundColor: WidgetStatePropertyAll(
+                          theme.surfaceSoft,
+                        ),
+                        shadowColor: WidgetStatePropertyAll(theme.surfaceSoft),
+                        side: WidgetStatePropertyAll(
+                          BorderSide(color: theme.divider),
+                        ),
+                        shape: WidgetStatePropertyAll(
+                          RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              theme.controlRadius,
+                            ),
+                          ),
+                        ),
+                      ),
+                      menuChildren: [
+                        for (final action in actions)
+                          MenuItemButton(
+                            onPressed: action.enabled ? action.onPressed : null,
+                            style: ButtonStyle(
+                              padding: WidgetStatePropertyAll(
+                                EdgeInsets.symmetric(horizontal: theme.spaceMd),
+                              ),
+                              minimumSize: WidgetStatePropertyAll(
+                                Size(0, theme.minimumTouchTarget),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  action.icon,
+                                  size: 20,
+                                  color: action.enabled
+                                      ? action.color
+                                      : theme.textMuted,
+                                ),
+                                SizedBox(width: theme.spaceSm),
+                                Flexible(
+                                  child: KinCryptText(
+                                    action.label,
+                                    variant: KinCryptTextVariant.button,
+                                    color: action.enabled
+                                        ? action.color
+                                        : theme.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                      builder: (context, controller, child) =>
+                          KinCryptIconButton(
+                            icon: LucideIcons.ellipsisVertical,
+                            semanticLabel: 'Group actions',
+                            style: KinCryptIconButtonStyle.brand,
+                            onPressed: controller.isOpen
+                                ? controller.close
+                                : controller.open,
+                          ),
+                    )
+                  else
+                    for (final action in actions)
+                      if (showLabels)
+                        KinCryptTextButton(
+                          label: action.label,
+                          icon: action.icon,
+                          color: action.color,
+                          enabled: action.enabled,
+                          onPressed: action.onPressed,
+                        )
+                      else
+                        KinCryptIconButton(
+                          icon: action.icon,
+                          semanticLabel: action.label,
+                          style: action.color == theme.danger
+                              ? KinCryptIconButtonStyle.danger
+                              : KinCryptIconButtonStyle.brand,
+                          enabled: action.enabled,
+                          onPressed: action.onPressed,
+                        ),
                 ],
               );
             },

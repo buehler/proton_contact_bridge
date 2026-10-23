@@ -31,7 +31,10 @@ class ContactEditPage extends ConsumerStatefulWidget {
   /// The contact ID to edit. If null, a new contact will be created.
   final String? contactId;
 
-  const ContactEditPage({super.key, this.contactId});
+  /// Group names to add to the initial draft alongside existing memberships.
+  final List<String>? preselectedGroups;
+
+  const ContactEditPage({super.key, this.contactId, this.preselectedGroups});
 
   @override
   ConsumerState<ContactEditPage> createState() => _ContactEditPageState();
@@ -683,7 +686,9 @@ class _ContactEditPageState extends ConsumerState<ContactEditPage> {
     _photos.addAll(
       contact?.photos.map((photo) => _MediaDraft(photo.uri)) ?? const [],
     );
-    _groups.addAll(_normalizedGroups(contact?.groups ?? const []));
+    _groups.addAll(
+      _normalizedGroups([...?contact?.groups, ...?widget.preselectedGroups]),
+    );
     _emails.addAll(
       contact?.emails.map(
             (email) => _TypedValueDraft(type: email.type, value: email.address),
