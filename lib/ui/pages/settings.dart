@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:proton_contact_bridge/providers/channels.dart';
 import 'package:proton_contact_bridge/providers/contacts.dart';
 import 'package:proton_contact_bridge/providers/groups.dart';
@@ -26,6 +27,7 @@ import 'package:proton_contact_bridge/ui/components/text.dart';
 import 'package:proton_contact_bridge/ui/foundation/extensions.dart';
 import 'package:proton_go_api_bridge/models/contacts/sync_state.dart';
 import 'package:proton_go_api_bridge/models/user/user_info.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -35,6 +37,7 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
+  late final _packageInfo = PackageInfo.fromPlatform();
   var _savingSortOrder = false;
   var _savingDisplayOrder = false;
   var _savingTheme = false;
@@ -217,9 +220,54 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
           ),
+          KinCryptSection(
+            title: 'About KinCrypt',
+            children: [
+              FutureBuilder<PackageInfo>(
+                future: _packageInfo,
+                builder: (context, snapshot) {
+                  final info = snapshot.data;
+                  return KinCryptText(
+                    info == null
+                        ? snapshot.hasError
+                              ? 'Build information unavailable'
+                              : 'Loading build information'
+                        : 'Version ${info.version} - by cbue.dev',
+                    variant: KinCryptTextVariant.meta,
+                  );
+                },
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: KinCryptTextButton(
+                  label: 'Open source repository',
+                  icon: LucideIcons.externalLink,
+                  onPressed: _openRepository,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _openRepository() async {
+    try {
+      if (await launchUrl(
+        Uri.https('github.com', '/buehler/proton_contact_bridge'),
+        mode: LaunchMode.externalApplication,
+      )) {
+        return;
+      }
+    } catch (error) {
+      Logger.root.warning('Could not open repository', error);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open repository')),
+      );
+    }
   }
 
   Future<void> _setSortOrder(ContactSortOrder value) async {
