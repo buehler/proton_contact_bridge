@@ -84,6 +84,27 @@ class ProtonContactBridgeApp extends ConsumerWidget {
     bottomSheetTheme: BottomSheetThemeData(
       modalBackgroundColor: palette.surface,
     ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty<Color?>.fromMap({
+        WidgetState.disabled: palette.textMuted.withValues(alpha: 0.5),
+        WidgetState.selected: palette.onBrand,
+        WidgetState.any: palette.textMuted,
+      }),
+      trackColor: WidgetStateProperty<Color?>.fromMap({
+        WidgetState.disabled & WidgetState.selected: palette.selectedSurface,
+        WidgetState.selected: palette.brandVault,
+        WidgetState.any: palette.surfaceSoft,
+      }),
+      trackOutlineColor: WidgetStateProperty<Color?>.fromMap({
+        WidgetState.selected: Colors.transparent,
+        WidgetState.disabled: palette.divider,
+        WidgetState.any: palette.textMuted,
+      }),
+      overlayColor: WidgetStateProperty<Color?>.fromMap({
+        WidgetState.disabled: Colors.transparent,
+        WidgetState.any: palette.brandVault.withValues(alpha: 0.14),
+      }),
+    ),
   );
 
   // This widget is the root of your application.
