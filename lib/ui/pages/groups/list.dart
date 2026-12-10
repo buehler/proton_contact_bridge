@@ -64,6 +64,7 @@ class GroupsPage extends ConsumerWidget {
     }
 
     return KinCryptSafeArea(
+      padTopOnWideLayout: true,
       child: Column(
         children: [
           _GroupsPageHeader(

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:logging/logging.dart' as dart_log;
@@ -8,6 +11,7 @@ import 'package:proton_contact_bridge/providers/sync.dart';
 import 'package:proton_contact_bridge/providers/ui.dart';
 import 'package:proton_contact_bridge/providers/wakelock.dart';
 import 'package:proton_contact_bridge/router.dart';
+import 'package:proton_contact_bridge/ui/foundation/extensions.dart';
 import 'package:proton_contact_bridge/ui/foundation/theme.dart';
 import 'package:proton_contact_bridge/utils.dart';
 import 'package:proton_go_api_bridge/proton_go_api_bridge.dart'
@@ -89,6 +93,16 @@ class ProtonContactBridgeApp extends ConsumerWidget {
       themeMode: ref.watch(themeProvider).value ?? ThemeMode.dark,
       theme: ThemeData(extensions: [kinCryptLightTheme]),
       darkTheme: ThemeData(extensions: [kinCryptDarkTheme]),
+      builder: Platform.isIOS
+          ? (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarBrightness: ThemeData.estimateBrightnessForColor(
+                  context.theme.canvas,
+                ),
+              ),
+              child: child!,
+            )
+          : null,
     );
   }
 }

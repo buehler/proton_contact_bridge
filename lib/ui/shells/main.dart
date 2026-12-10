@@ -48,33 +48,43 @@ class MainShell extends ConsumerWidget {
     }
 
     return Scaffold(
-      body: Row(
-        children: [
-          KinCryptSideNavigationBar(
-            items: [
-              KinCryptAppIcon(size: 48, rounded: true),
-              KinCryptSideNavigationBarItem(
-                label: 'Contacts',
-                icon: LucideIcons.contactRound,
-                isSelected: child.currentIndex == 0,
-                onTap: () => child.goBranch(0, initialLocation: true),
+      body: SafeArea(
+        left: false,
+        right: false,
+        bottom: false,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: context.theme.divider)),
+          ),
+          child: Row(
+            children: [
+              KinCryptSideNavigationBar(
+                items: [
+                  KinCryptAppIcon(size: 48, rounded: true),
+                  KinCryptSideNavigationBarItem(
+                    label: 'Contacts',
+                    icon: LucideIcons.contactRound,
+                    isSelected: child.currentIndex == 0,
+                    onTap: () => child.goBranch(0, initialLocation: true),
+                  ),
+                  KinCryptSideNavigationBarItem(
+                    label: 'Groups',
+                    icon: LucideIcons.usersRound,
+                    isSelected: child.currentIndex == 1,
+                    onTap: () => child.goBranch(1, initialLocation: true),
+                  ),
+                  KinCryptSideNavigationBarItem(
+                    label: 'Settings',
+                    icon: LucideIcons.settings2,
+                    isSelected: child.currentIndex == 2,
+                    onTap: () => child.goBranch(2, initialLocation: true),
+                  ),
+                ],
               ),
-              KinCryptSideNavigationBarItem(
-                label: 'Groups',
-                icon: LucideIcons.usersRound,
-                isSelected: child.currentIndex == 1,
-                onTap: () => child.goBranch(1, initialLocation: true),
-              ),
-              KinCryptSideNavigationBarItem(
-                label: 'Settings',
-                icon: LucideIcons.settings2,
-                isSelected: child.currentIndex == 2,
-                onTap: () => child.goBranch(2, initialLocation: true),
-              ),
+              Expanded(child: child),
             ],
           ),
-          Expanded(child: child),
-        ],
+        ),
       ),
       backgroundColor: context.theme.canvas,
     );

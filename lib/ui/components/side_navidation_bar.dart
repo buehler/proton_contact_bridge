@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:proton_contact_bridge/ui/components/safe_area.dart';
 import 'package:proton_contact_bridge/ui/foundation/extensions.dart';
 
 class KinCryptSideNavigationBar extends StatelessWidget {
@@ -13,9 +12,13 @@ class KinCryptSideNavigationBar extends StatelessWidget {
       color: context.theme.surface,
       border: Border(right: BorderSide(color: context.theme.divider, width: 1)),
     ),
-    child: KinCryptSafeArea(
+    child: SafeArea(
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: context.theme.spaceLg),
+        padding: EdgeInsets.only(
+          left: context.theme.spaceLg,
+          top: context.theme.spaceLg,
+          right: context.theme.spaceLg,
+        ),
         child: Column(
           spacing: context.theme.spaceXl,
           mainAxisSize: MainAxisSize.max,

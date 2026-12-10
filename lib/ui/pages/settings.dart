@@ -53,6 +53,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final api = ref.watch(protonApiProvider).value;
 
     return KinCryptSafeArea(
+      padTopOnWideLayout: true,
       child: ListView(
         children: [
           Padding(

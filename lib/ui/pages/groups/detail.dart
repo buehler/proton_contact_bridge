@@ -68,6 +68,7 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
       child: ColoredBox(
         color: context.theme.canvas,
         child: KinCryptSafeArea(
+          padTopOnWideLayout: true,
           child: Column(
             children: [
               _GroupDetailHeader(

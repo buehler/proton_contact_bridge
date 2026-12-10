@@ -177,6 +177,7 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
         if (!didPop && _selectionMode && !_isMutating) _cancelSelection();
       },
       child: KinCryptSafeArea(
+        padTopOnWideLayout: true,
         child: Column(
           children: [
             _ContactsPageHeader(
