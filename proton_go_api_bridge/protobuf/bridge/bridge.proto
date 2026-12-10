@@ -16,6 +16,7 @@ message Command {
     commands.Contacts    contacts     = 4;
     commands.ContactSync contact_sync = 5;
     commands.Groups      groups       = 6;
+    commands.BirthdaySync birthday_sync = 7;
   }
 }
 
@@ -28,5 +29,6 @@ message Result {
     results.Contacts    contacts     = 5;
     results.Groups      groups       = 6;
     results.ContactSync contact_sync = 7;
+    results.BirthdaySync birthday_sync = 8;
   }
 }

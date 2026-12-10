@@ -34,7 +34,7 @@ func ContactSync(ctx context.Context, cmd *bridge.Command) (*bridge.Result, erro
 
 	switch sync.Action.(type) {
 	case *commands.ContactSync_Start_:
-		contacts.Instance.StartSync()
+		contacts.Instance.StartForegroundSync()
 		return successResult, nil
 	case *commands.ContactSync_LocalEventsAvailable_:
 		h, err := contacts.Instance.GetLocalEventsAvailable()

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:proton_contact_bridge/providers/birthday_sync.dart';
 import 'package:proton_contact_bridge/providers/channels.dart';
 import 'package:proton_contact_bridge/providers/contacts.dart';
 import 'package:proton_contact_bridge/providers/groups.dart';
@@ -27,7 +28,10 @@ import 'package:proton_contact_bridge/ui/components/text.dart';
 import 'package:proton_contact_bridge/ui/foundation/extensions.dart';
 import 'package:proton_go_api_bridge/models/contacts/sync_state.dart';
 import 'package:proton_go_api_bridge/models/user/user_info.dart';
+import 'package:proton_go_api_bridge/proton_go_api_bridge.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+part 'settings_birthdays.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -139,6 +143,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ],
             ),
           ),
+          _BirthdaySyncSection(enabled: !_loggingOut && !_resetDatabasePending),
           KinCryptSection(
             title: 'Theme',
             children: themeMode.when(
@@ -367,6 +372,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
       setState(() => _resettingDatabase = true);
       await api.resetDatabase();
+      container.invalidate(birthdaySyncStatusProvider);
       for (final provider in [
         allContactsProvider,
         contactProvider,

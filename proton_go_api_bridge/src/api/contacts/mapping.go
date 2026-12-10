@@ -1,6 +1,7 @@
 package contacts
 
 import (
+	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -85,14 +86,18 @@ func mapAddress(address *vcard.Address) *pmodels.Contact_Address {
 }
 
 func mapDate(f *vcard.Field) *pmodels.Contact_Date {
-	if f == nil || len(f.Value) != 8 {
+	if f == nil {
+		return nil
+	}
+	year, month, day, ok := utils.ParseContactDate(f.Value)
+	if !ok {
 		return nil
 	}
 
 	return &pmodels.Contact_Date{
-		Year:  f.Value[:4],
-		Month: f.Value[4:6],
-		Day:   f.Value[6:8],
+		Year:  year,
+		Month: fmt.Sprintf("%02d", month),
+		Day:   fmt.Sprintf("%02d", day),
 	}
 }
 
@@ -223,6 +228,10 @@ func setDate(card vcard.Card, key string, date *pmodels.Contact_Date) {
 		if len(day) == 1 {
 			day = "0" + day
 		}
-		card.SetValue(key, date.Year+month+day)
+		year := date.Year
+		if year == "" {
+			year = "--"
+		}
+		card.SetValue(key, year+month+day)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"maps"
 	"proton_go_api_bridge/native/auth"
+	"proton_go_api_bridge/native/birthdays"
 	"proton_go_api_bridge/native/database"
 	"proton_go_api_bridge/native/database/models"
 	"proton_go_api_bridge/native/utils"
@@ -44,8 +45,9 @@ type ContactSyncer struct {
 }
 
 type syncRun struct {
-	done chan struct{}
-	err  error
+	done       chan struct{}
+	err        error
+	foreground bool
 }
 
 var Instance = newContactSyncer()
@@ -76,16 +78,9 @@ func (s *ContactSyncer) SyncError() error {
 	return s.syncError
 }
 
-func (s *ContactSyncer) setResult(state ContactSyncState, err error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.state = state
-	s.syncError = err
-
-	snapshot := state
+func (s *ContactSyncer) notifyState(state ContactSyncState) {
 	go s.StateCallbacks.Callbacks()(func(callback ContactSyncCallback) bool {
-		callback(snapshot)
+		callback(state)
 		return true
 	})
 }
@@ -102,80 +97,68 @@ func (s *ContactSyncer) GetLocalEventsAvailable() (bool, error) {
 // It blocks all calls until the sync is finished.
 func (s *ContactSyncer) RunIncrementalSync() error {
 	s.mu.Lock()
-	if run := s.activeRun; run != nil {
-		s.mu.Unlock()
-		slog.Debug("incremental sync already running, waiting for it to finish")
-
-		<-run.done
-		return run.err
-	}
-	run := &syncRun{
-		done: make(chan struct{}),
-	}
-	s.activeRun = run
-	defer func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.activeRun == run {
-			s.activeRun = nil
+	run := s.activeRun
+	if run == nil {
+		if database.DatabaseError != nil {
+			s.mu.Unlock()
+			return fmt.Errorf("database error: %w", database.DatabaseError)
 		}
-	}()
+		state, err := gorm.G[models.SyncState](database.Instance).Take(context.Background())
+		if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && (!state.FullSyncDone || state.LastEventID == nil)) {
+			s.mu.Unlock()
+			return ErrInitialSyncRequired
+		}
+		if err != nil {
+			s.mu.Unlock()
+			return fmt.Errorf("failed to get sync state: %w", err)
+		}
+		run = s.startLocked(false)
+	}
 	s.mu.Unlock()
 
-	if database.DatabaseError != nil {
-		run.err = fmt.Errorf("database error: %w", database.DatabaseError)
-		close(run.done)
-		return run.err
-	}
-
-	slog.Info("run waiting incremental sync")
-	ctx := context.Background()
-	state, err := gorm.G[models.SyncState](database.Instance).Take(ctx)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		run.err = ErrInitialSyncRequired
-		close(run.done)
-		return run.err
-	} else if err != nil {
-		run.err = fmt.Errorf("failed to get sync state: %w", err)
-		close(run.done)
-		return run.err
-	} else if !state.FullSyncDone || state.LastEventID == nil {
-		run.err = ErrInitialSyncRequired
-		close(run.done)
-		return run.err
-	}
-
-	slog.Debug("start incremental sync")
-	s.StartSync()
-
-	// wait for the sync to finish
 	<-run.done
 	return run.err
 }
 
-func (s *ContactSyncer) StartSync() bool {
+func (s *ContactSyncer) StartForegroundSync() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.state == ContactSyncStateRunning {
-		slog.Debug("Contact sync already running")
-		return false
+	if s.activeRun != nil {
+		s.activeRun.foreground = true
+		return
 	}
+	s.startLocked(true)
+}
 
-	s.state = ContactSyncStateRunning
-	s.syncError = nil
-	go s.StateCallbacks.Callbacks()(func(callback ContactSyncCallback) bool {
-		callback(ContactSyncStateRunning)
-		return true
-	})
+func (s *ContactSyncer) startLocked(foreground bool) *syncRun {
+	run := &syncRun{done: make(chan struct{}), foreground: foreground}
+	s.activeRun = run
+	s.state, s.syncError = ContactSyncStateRunning, nil
+	s.notifyState(ContactSyncStateRunning)
+	go s.syncContacts(run)
+	return run
+}
 
-	go s.syncContacts()
-	return true
+func (s *ContactSyncer) finish(run *syncRun, err error, snapshotReady bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	run.err = err
+	s.activeRun = nil
+	s.state, s.syncError = ContactSyncStateIdle, err
+	if err != nil {
+		s.state = ContactSyncStateError
+	}
+	if run.foreground && snapshotReady {
+		birthdays.Instance.Queue()
+	}
+	s.notifyState(s.state)
+	close(run.done)
 }
 
 // TODO: when full sync is requested, directly restart the sync afterwards.
-func (s *ContactSyncer) syncContacts() {
+func (s *ContactSyncer) syncContacts(run *syncRun) {
 	ContactWriteMu.Lock()
-	defer ContactWriteMu.Unlock()
 
 	slog.Info("Starting contact sync")
 
@@ -202,21 +185,15 @@ func (s *ContactSyncer) syncContacts() {
 			slog.Error("Contact sync failed", slog.Any("error", syncErr))
 			e := syncErr.Error()
 			state.LastError = &e
-			s.setResult(ContactSyncStateError, syncErr)
 		} else {
 			slog.Info("Contact sync finished")
 			state.LastError = nil
-			s.setResult(ContactSyncStateIdle, nil)
 		}
 		if database.Instance != nil && database.DatabaseError == nil {
 			database.Instance.Save(&state)
 		}
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.activeRun != nil {
-			s.activeRun.err = syncErr
-			close(s.activeRun.done)
-		}
+		ContactWriteMu.Unlock()
+		s.finish(run, syncErr, syncErr == nil && state.FullSyncDone && state.LastEventID != nil)
 	}()
 
 	if database.DatabaseError != nil {

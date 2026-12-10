@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"proton_go_api_bridge/native/api/auth"
+	"proton_go_api_bridge/native/api/birthdays"
 	"proton_go_api_bridge/native/api/contacts"
 	"proton_go_api_bridge/native/api/groups"
 	"proton_go_api_bridge/native/api/sync"
@@ -38,6 +39,8 @@ func executeCommand(ctx context.Context, cmd *bridge.Command, onProgress func(ui
 			slog.ErrorContext(ctx, "execute command", slog.Any("error", err))
 		}
 		return result, err
+	case *bridge.Command_BirthdaySync:
+		return birthdays.Route(ctx, cmd.GetBirthdaySync())
 	case *bridge.Command_Contacts:
 		ctx = context.WithValue(ctx, "command", "contacts")
 		result, err := contacts.Contacts(ctx, cmd)

@@ -8,6 +8,7 @@ require (
 	github.com/ProtonMail/go-proton-api v0.4.1-0.20260805144911-aa74ef400fcd
 	github.com/ProtonMail/gopenpgp/v2 v2.10.0
 	github.com/emersion/go-vcard v0.0.0-20260618161152-d854b7e0e2d3
+	github.com/go-resty/resty/v2 v2.17.2
 	github.com/google/uuid v1.6.0
 	github.com/keybase/go-keychain v0.0.2-0.20260716175100-8615c072de2a
 	github.com/pressly/goose/v3 v3.27.3
@@ -50,7 +51,6 @@ require (
 	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
-	github.com/go-resty/resty/v2 v2.17.2 // indirect
 	github.com/go-sql-driver/mysql v1.10.0 // indirect
 	github.com/golang-sql/civil v0.0.0-20220223132316-b832511892a9 // indirect
 	github.com/golang-sql/sqlexp v0.1.0 // indirect
@@ -108,4 +108,4 @@ require (
 
 replace github.com/go-resty/resty/v2 => github.com/ProtonMail/resty/v2 v2.0.0-20250929142426-e3dc6308c80b
 
-replace github.com/ProtonMail/go-proton-api => github.com/buehler/go-proton-api v0.0.0-20260811181143-ba3248573495
+replace github.com/ProtonMail/go-proton-api => github.com/buehler/go-proton-api v0.0.0-20260904141636-e89881258ce0

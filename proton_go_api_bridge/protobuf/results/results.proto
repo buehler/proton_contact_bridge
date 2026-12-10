@@ -109,3 +109,22 @@ message Groups {
     Mutation      mutation       = 3;
   }
 }
+
+message BirthdaySync {
+  message Calendar {
+    string id = 1;
+    string name = 2;
+    bool selectable = 3;
+  }
+
+  repeated Calendar calendars = 1;
+  bool enabled = 2;
+  string calendar_id = 3;
+  string calendar_name = 4;
+  bool resetting = 5;
+  bool running = 6;
+  string last_error = 7;
+  uint32 pending_cleanup = 8;
+  uint32 processed = 9;
+  uint32 total = 10;
+}

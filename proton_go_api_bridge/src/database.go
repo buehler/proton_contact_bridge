@@ -5,6 +5,8 @@ package main
 */
 import "C"
 import (
+	"proton_go_api_bridge/native/birthdays"
+	"proton_go_api_bridge/native/contacts"
 	"proton_go_api_bridge/native/database"
 
 	_ "proton_go_api_bridge/native/logger"
@@ -18,5 +20,10 @@ func InitializeDatabase(basePath *C.cchar_t) {
 
 //export ResetDatabase
 func ResetDatabase() {
-	database.Reset()
+	_ = birthdays.Instance.Quiesce(func() error {
+		contacts.ContactWriteMu.Lock()
+		defer contacts.ContactWriteMu.Unlock()
+		database.Reset()
+		return database.DatabaseError
+	})
 }

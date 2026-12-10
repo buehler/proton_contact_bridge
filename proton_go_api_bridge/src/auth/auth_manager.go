@@ -46,12 +46,12 @@ type AuthManager struct {
 var Instance = NewAuthManager(storage.NewSecureStorage())
 
 func NewAuthManager(store storage.SecureStorage) *AuthManager {
+	manager := proton.New(proton.WithAppVersion("Other"))
+	manager.AddPreRequestHook(prepareCalendarRequest)
 	return &AuthManager{
-		state: AuthStateUninitialized,
-		manager: proton.New(
-			proton.WithAppVersion("Other"),
-		),
-		store: store,
+		state:   AuthStateUninitialized,
+		manager: manager,
+		store:   store,
 	}
 }
 

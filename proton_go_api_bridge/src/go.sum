@@ -681,8 +681,8 @@ github.com/boombuler/barcode v1.0.0/go.mod h1:paBWMcWSl3LHKBqUq+rly7CNSldXjb2rDl
 github.com/boombuler/barcode v1.0.1/go.mod h1:paBWMcWSl3LHKBqUq+rly7CNSldXjb2rDl3JlRe0mD8=
 github.com/bradenaw/juniper v0.15.3 h1:RHIAMEDTpvmzV1wg1jMAHGOoI2oJUSPx3lxRldXnFGo=
 github.com/bradenaw/juniper v0.15.3/go.mod h1:UX4FX57kVSaDp4TPqvSjkAAewmRFAfXf27BOs5z9dq8=
-github.com/buehler/go-proton-api v0.0.0-20260811181143-ba3248573495 h1:Inb8+XssCdV/WGmYR7jzjiZdJ4i/3yNgnimaBNJwdeU=
-github.com/buehler/go-proton-api v0.0.0-20260811181143-ba3248573495/go.mod h1:1roMojwLHhVqLLnf45e6nJd2IVWAFQ4QBq6YMwAXUCQ=
+github.com/buehler/go-proton-api v0.0.0-20260904141636-e89881258ce0 h1:aJ69H3tpcQqEZXCUE47On1VeDP84PVPz2WFklbEuPYw=
+github.com/buehler/go-proton-api v0.0.0-20260904141636-e89881258ce0/go.mod h1:mj5MmWidH2FYZlAHbXx5NC+H+XU5cg9UmaX8vvPX5CA=
 github.com/bwesterb/go-ristretto v1.2.0/go.mod h1:fUIoIZaG73pV5biE2Blr2xEzDoMj7NFEuV9ekS419A0=
 github.com/bytedance/gopkg v0.1.3 h1:TPBSwH8RsouGCBcMBktLt1AymVo2TVsBVCY4b6TnZ/M=
 github.com/bytedance/gopkg v0.1.3/go.mod h1:576VvJ+eJgyCzdjS+c4+77QF3p7ubbtiKARP3TxducM=

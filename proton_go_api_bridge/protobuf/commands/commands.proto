@@ -123,3 +123,20 @@ message Groups {
     ApplyContactGroupChanges apply_contact_group_changes = 5;
   }
 }
+
+message BirthdaySync {
+  message ListCalendars {}
+  message GetStatus {}
+  message Configure {
+    bool enabled = 1;
+    string calendar_id = 2;
+  }
+  message Reset {}
+
+  oneof action {
+    ListCalendars list_calendars = 1;
+    GetStatus get_status = 2;
+    Configure configure = 3;
+    Reset reset = 4;
+  }
+}

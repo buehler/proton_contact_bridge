@@ -84,12 +84,7 @@ void syncTrigger(Ref ref) {
       return;
     }
 
-    // A running sync already satisfies this foreground cycle.
-    if (syncState == ContactSyncState.running) {
-      foregroundSyncPending = false;
-      return;
-    }
-
+    // Native sync marks an existing run for foreground calendar reconciliation.
     foregroundSyncPending = false;
     starting = true;
 
