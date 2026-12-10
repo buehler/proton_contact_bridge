@@ -79,6 +79,13 @@ void main() async {
 class ProtonContactBridgeApp extends ConsumerWidget {
   const ProtonContactBridgeApp({super.key});
 
+  static ThemeData _materialTheme(KinCryptTheme palette) => ThemeData(
+    extensions: [palette],
+    bottomSheetTheme: BottomSheetThemeData(
+      modalBackgroundColor: palette.surface,
+    ),
+  );
+
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -91,8 +98,8 @@ class ProtonContactBridgeApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       routerConfig: ref.watch(routerProvider),
       themeMode: ref.watch(themeProvider).value ?? ThemeMode.dark,
-      theme: ThemeData(extensions: [kinCryptLightTheme]),
-      darkTheme: ThemeData(extensions: [kinCryptDarkTheme]),
+      theme: _materialTheme(kinCryptLightTheme),
+      darkTheme: _materialTheme(kinCryptDarkTheme),
       builder: Platform.isIOS
           ? (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle(
