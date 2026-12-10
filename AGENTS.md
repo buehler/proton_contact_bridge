@@ -25,6 +25,9 @@ The repository is structured as follows:
   This allows the C ABI to change / advance without a lot of memory management. The user of the library uses
   convenience functions inside the dart part of the native lib which manages memory.
 
+## Implementation
+If useful or necessary, use external crates/packages where possible to deliver functionality and features to the app. Rather than reinventing the wheel for each and every functionality. If in doubt, ask the user if a particular crate/package/library/module shall be used or not.
+
 ## Code style and dev guide
 
 If not explicitly requested in a prompt/session, this project does not need the addition of tests. So, no UI/magic
@@ -42,3 +45,5 @@ creating a new one it may be done. However, an engineer needs to acknowledge thi
 
 In general the values of the theme shall be used. If there is something missing for a particular use-case, flag it
 and an engineer may decline or acknowledge the request.
+
+Committing in this repository adheres to conventional commits (https://www.conventionalcommits.org/en/v1.0.0/). Commits must adhere to it because otherwise, release-please will not pick the changes up and create a new version. Release management is done via release-please.
