@@ -37,7 +37,7 @@ class _KinCryptOneTimeCodeFieldState extends State<KinCryptOneTimeCodeField> {
   late FocusNode _focusNode;
   late bool _ownsController;
   late bool _ownsFocusNode;
-  String? _lastCompletedCode;
+  late String _lastCode;
 
   @override
   void initState() {
@@ -73,6 +73,7 @@ class _KinCryptOneTimeCodeFieldState extends State<KinCryptOneTimeCodeField> {
   void _setController(TextEditingController? controller) {
     _ownsController = controller == null;
     _controller = controller ?? TextEditingController();
+    _lastCode = _controller.text;
     _controller.addListener(_handleValueChanged);
   }
 
@@ -84,15 +85,13 @@ class _KinCryptOneTimeCodeFieldState extends State<KinCryptOneTimeCodeField> {
 
   void _handleValueChanged() {
     final code = _controller.text;
+    if (code == _lastCode) return;
+
+    _lastCode = code;
     widget.onChanged?.call(code);
 
     if (code.length == widget.length) {
-      if (_lastCompletedCode != code) {
-        _lastCompletedCode = code;
-        widget.onCompleted?.call(code);
-      }
-    } else {
-      _lastCompletedCode = null;
+      widget.onCompleted?.call(code);
     }
 
     if (mounted) setState(() {});
@@ -122,23 +121,25 @@ class _KinCryptOneTimeCodeFieldState extends State<KinCryptOneTimeCodeField> {
             constraints: const BoxConstraints(maxWidth: 360),
             child: Stack(
               children: [
-                ExcludeSemantics(
-                  child: Row(
-                    children: [
-                      for (var index = 0; index < widget.length; index++) ...[
-                        if (index > 0) SizedBox(width: context.theme.spaceSm),
-                        Expanded(
-                          child: _CodeCell(
-                            digit: index < value.length ? value[index] : '',
-                            active:
-                                widget.enabled &&
-                                _focusNode.hasFocus &&
-                                index == activeIndex,
-                            hasError: hasError,
+                IgnorePointer(
+                  child: ExcludeSemantics(
+                    child: Row(
+                      children: [
+                        for (var index = 0; index < widget.length; index++) ...[
+                          if (index > 0) SizedBox(width: context.theme.spaceSm),
+                          Expanded(
+                            child: _CodeCell(
+                              digit: index < value.length ? value[index] : '',
+                              active:
+                                  widget.enabled &&
+                                  _focusNode.hasFocus &&
+                                  index == activeIndex,
+                              hasError: hasError,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
                 Positioned.fill(
@@ -159,14 +160,7 @@ class _KinCryptOneTimeCodeFieldState extends State<KinCryptOneTimeCodeField> {
                     ],
                     style: const TextStyle(color: Colors.transparent),
                     cursorColor: Colors.transparent,
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      disabledBorder: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                      filled: false,
-                    ),
+                    decoration: null,
                   ),
                 ),
               ],

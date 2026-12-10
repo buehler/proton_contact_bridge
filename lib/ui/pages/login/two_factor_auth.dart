@@ -17,6 +17,7 @@ class TwoFactorAuthPage extends ConsumerStatefulWidget {
 }
 
 class _TwoFactorAuthPageState extends ConsumerState<TwoFactorAuthPage> {
+  static const _totpLength = 6;
   static const _totpError =
       'That code was not accepted. Enter the current code and try again.';
 
@@ -27,25 +28,33 @@ class _TwoFactorAuthPageState extends ConsumerState<TwoFactorAuthPage> {
   String? _errorMessage;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _totpFocusNode.context != null) {
+        _totpFocusNode.requestFocus();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _totpController.dispose();
     _totpFocusNode.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (_submitting || !_complete) return;
+  Future<void> _submit(String code) async {
+    if (_submitting || code.length != _totpLength) return;
 
-    FocusScope.of(context).unfocus();
     setState(() {
       _submitting = true;
       _errorMessage = null;
     });
+    _totpFocusNode.unfocus();
 
     try {
-      await ref
-          .read(protonAuthProvider.notifier)
-          .submitTotp(_totpController.text);
+      await ref.read(protonAuthProvider.notifier).submitTotp(code);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -73,7 +82,7 @@ class _TwoFactorAuthPageState extends ConsumerState<TwoFactorAuthPage> {
       _ => true,
     };
 
-    return LoginStagePanel(
+    final panel = LoginStagePanel(
       stage: LoginStage.totp,
       child: totpEnabled
           ? Column(
@@ -86,11 +95,11 @@ class _TwoFactorAuthPageState extends ConsumerState<TwoFactorAuthPage> {
                 KinCryptOneTimeCodeField(
                   controller: _totpController,
                   focusNode: _totpFocusNode,
-                  autofocus: true,
+                  length: _totpLength,
                   enabled: !_submitting,
                   errorText: _errorMessage,
                   onChanged: (value) {
-                    final complete = value.length == 6;
+                    final complete = value.length == _totpLength;
                     if (complete != _complete || _errorMessage != null) {
                       setState(() {
                         _complete = complete;
@@ -98,6 +107,7 @@ class _TwoFactorAuthPageState extends ConsumerState<TwoFactorAuthPage> {
                       });
                     }
                   },
+                  onCompleted: _submit,
                 ),
                 SizedBox(height: context.theme.spaceXl),
                 KinCryptButton(
@@ -105,7 +115,7 @@ class _TwoFactorAuthPageState extends ConsumerState<TwoFactorAuthPage> {
                   stretch: true,
                   loading: _submitting,
                   enabled: _complete && !_submitting,
-                  onPressed: _submit,
+                  onPressed: () => _submit(_totpController.text),
                 ),
               ],
             )
@@ -127,6 +137,11 @@ class _TwoFactorAuthPageState extends ConsumerState<TwoFactorAuthPage> {
                 ),
               ],
             ),
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(child: panel),
     );
   }
 }
