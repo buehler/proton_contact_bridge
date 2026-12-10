@@ -3,13 +3,14 @@ package groups
 import (
 	"context"
 	"fmt"
+
 	groupstore "proton_go_api_bridge/native/groups"
 	"proton_go_api_bridge/native/protobuf/bridge"
 	"proton_go_api_bridge/native/protobuf/commands"
 	"proton_go_api_bridge/native/protobuf/results"
 )
 
-func Groups(ctx context.Context, cmd *bridge.Command) (*bridge.Result, error) {
+func Groups(ctx context.Context, cmd *bridge.Command, onProgress groupstore.MutationProgress) (*bridge.Result, error) {
 	groups := cmd.GetGroups()
 
 	switch groups.Action.(type) {
@@ -19,13 +20,13 @@ func Groups(ctx context.Context, cmd *bridge.Command) (*bridge.Result, error) {
 		return getGroupContacts(ctx, groups.GetGetGroupContacts().GetGroupName())
 	case *commands.Groups_RenameGroup_:
 		request := groups.GetRenameGroup()
-		result, err := groupstore.NewGroupRepository().Rename(ctx, request.GetSourceName(), request.GetTargetName())
+		result, err := groupstore.NewGroupRepository().Rename(ctx, request.GetSourceName(), request.GetTargetName(), onProgress)
 		if err != nil {
 			return nil, err
 		}
 		return mutationResult(result), nil
 	case *commands.Groups_DeleteGroup_:
-		result, err := groupstore.NewGroupRepository().Delete(ctx, groups.GetDeleteGroup().GetName())
+		result, err := groupstore.NewGroupRepository().Delete(ctx, groups.GetDeleteGroup().GetName(), onProgress)
 		if err != nil {
 			return nil, err
 		}
@@ -40,7 +41,7 @@ func Groups(ctx context.Context, cmd *bridge.Command) (*bridge.Result, error) {
 				RemoveGroups: patch.GetRemoveGroups(),
 			})
 		}
-		result, err := groupstore.NewGroupRepository().ApplyContactGroupChanges(ctx, patches)
+		result, err := groupstore.NewGroupRepository().ApplyContactGroupChanges(ctx, patches, onProgress)
 		if err != nil {
 			return nil, err
 		}

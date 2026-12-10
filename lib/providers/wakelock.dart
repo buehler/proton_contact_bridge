@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:logging/logging.dart';
 import 'package:proton_contact_bridge/providers/sync.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -8,35 +10,47 @@ part 'wakelock.g.dart';
 @Riverpod(keepAlive: true)
 class Wakelock extends _$Wakelock {
   final _logger = Logger('wakelock');
+  Future<void> _transition = Future.value();
+  var _syncRunning = false;
+  var _groupMutations = 0;
 
   @override
   bool build() {
-    ref.listen(contactSyncStateProvider, (_, state) {
-      switch (state) {
-        case AsyncValue(value: ContactSyncState.running):
-          enable();
-          break;
-        default:
-          disable();
-      }
+    _syncRunning =
+        ref.read(contactSyncStateProvider).value == ContactSyncState.running;
+    ref.listen(contactSyncStateProvider, (_, next) {
+      _syncRunning = next.value == ContactSyncState.running;
+      unawaited(_update());
     });
 
+    if (_syncRunning) unawaited(_update());
     return false;
   }
 
-  /// Enables the wakelock to keep the screen on
-  Future<void> enable() async {
-    if (state) return;
-    _logger.info('Enabling wakelock');
-    await WakelockPlus.enable();
-    state = true;
+  Future<T> runWithGroupMutation<T>(Future<T> Function() mutate) async {
+    _groupMutations++;
+    try {
+      await _update();
+      return await mutate();
+    } finally {
+      _groupMutations--;
+      await _update();
+    }
   }
 
-  /// Disables the wakelock to allow the screen to sleep
-  Future<void> disable() async {
-    if (!state) return;
-    _logger.info('Disabling wakelock');
-    await WakelockPlus.disable();
-    state = false;
+  Future<void> _update() {
+    return _transition = _transition.then((_) async {
+      if (!ref.mounted) return;
+      final enabled = _syncRunning || _groupMutations > 0;
+      if (enabled == state) return;
+
+      _logger.info(enabled ? 'Enabling wakelock' : 'Disabling wakelock');
+      try {
+        await WakelockPlus.toggle(enable: enabled);
+        if (ref.mounted) state = enabled;
+      } catch (error, stackTrace) {
+        _logger.warning('Could not update wakelock', error, stackTrace);
+      }
+    });
   }
 }

@@ -13,7 +13,7 @@ import (
 	"proton_go_api_bridge/native/protobuf/bridge"
 )
 
-func executeCommand(ctx context.Context, cmd *bridge.Command) (*bridge.Result, error) {
+func executeCommand(ctx context.Context, cmd *bridge.Command, onProgress func(uint32, uint32)) (*bridge.Result, error) {
 	switch cmd.Command.(type) {
 	case *bridge.Command_Login:
 		ctx = context.WithValue(ctx, "command", "login")
@@ -47,7 +47,7 @@ func executeCommand(ctx context.Context, cmd *bridge.Command) (*bridge.Result, e
 		return result, err
 	case *bridge.Command_Groups:
 		ctx = context.WithValue(ctx, "command", "groups")
-		result, err := groups.Groups(ctx, cmd)
+		result, err := groups.Groups(ctx, cmd, onProgress)
 		if err != nil {
 			slog.ErrorContext(ctx, "execute command", slog.Any("error", err))
 		}

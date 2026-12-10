@@ -6,10 +6,35 @@ import 'package:ffi/ffi.dart';
 import 'package:proton_go_api_bridge/src/bindings.g.dart';
 import 'package:proton_go_api_bridge/src/protobuf/bridge/bridge.pb.dart';
 
-Future<Result> executeCommand(Command command) async {
-  final commandBytes = command.writeToBuffer();
+Future<Result> executeCommand(
+  Command command, {
+  void Function(int processed, int total)? onProgress,
+}) async {
+  final listener = onProgress == null
+      ? null
+      : ffi.NativeCallable<CommandProgressCallbackFunction>.listener(
+          onProgress,
+        );
+  try {
+    final resultBytes = await _executeInIsolate(
+      command.writeToBuffer(),
+      listener?.nativeFunction.address,
+    );
+    final result = Result.fromBuffer(resultBytes);
+    if (result.hasError()) {
+      throw ApiException(result.error.message);
+    }
+    return result;
+  } finally {
+    listener?.close();
+  }
+}
 
-  final resultBytes = await Isolate.run(() {
+Future<Uint8List> _executeInIsolate(
+  Uint8List commandBytes,
+  int? callbackAddress,
+) {
+  return Isolate.run(() {
     return using((Arena arena) {
       final commandBuffer = arena<GoByteBuffer>();
       final nativeDataPtr = arena<ffi.UnsignedChar>(commandBytes.length);
@@ -23,7 +48,12 @@ Future<Result> executeCommand(Command command) async {
         ..data = nativeDataPtr
         ..len = commandBytes.length;
 
-      final resultBuffer = ExecuteCommand(commandBuffer.ref);
+      final resultBuffer = callbackAddress == null
+          ? ExecuteCommand(commandBuffer.ref)
+          : ExecuteCommandWithProgress(
+              commandBuffer.ref,
+              ffi.Pointer.fromAddress(callbackAddress),
+            );
 
       try {
         if (resultBuffer.data == ffi.nullptr || resultBuffer.len == 0) {
@@ -38,12 +68,6 @@ Future<Result> executeCommand(Command command) async {
       }
     });
   });
-
-  final result = Result.fromBuffer(resultBytes);
-  if (result.hasError()) {
-    throw ApiException(result.error.message);
-  }
-  return result;
 }
 
 class ApiException implements Exception {

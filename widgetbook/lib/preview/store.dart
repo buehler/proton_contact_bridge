@@ -87,12 +87,14 @@ class PreviewStore implements GroupMutations {
 
   @override
   Future<GroupMutationResult> applyContactGroupChanges(
-    List<ContactGroupPatch> patches,
-  ) async {
+    List<ContactGroupPatch> patches, {
+    GroupMutationProgress? onProgress,
+  }) async {
     final changedIds = <String>[];
     final unchangedIds = <String>[];
     final failures = <GroupContactFailure>[];
-    for (final patch in patches) {
+    onProgress?.call(0, patches.length);
+    for (final (offset, patch) in patches.indexed) {
       final index = contacts.indexWhere(
         (contact) => contact.id == patch.contactId,
       );
@@ -103,19 +105,20 @@ class PreviewStore implements GroupMutations {
             message: 'Contact unavailable',
           ),
         );
-        continue;
-      }
-      final old = contacts[index];
-      final groups = {...old.groups}
-        ..removeAll(patch.removeGroups)
-        ..addAll(patch.addGroups);
-      if (groups.length == old.groups.length &&
-          groups.containsAll(old.groups)) {
-        unchangedIds.add(old.id);
       } else {
-        contacts[index] = old.copyWith(groups: groups.toList()..sort());
-        changedIds.add(old.id);
+        final old = contacts[index];
+        final groups = {...old.groups}
+          ..removeAll(patch.removeGroups)
+          ..addAll(patch.addGroups);
+        if (groups.length == old.groups.length &&
+            groups.containsAll(old.groups)) {
+          unchangedIds.add(old.id);
+        } else {
+          contacts[index] = old.copyWith(groups: groups.toList()..sort());
+          changedIds.add(old.id);
+        }
       }
+      onProgress?.call(offset + 1, patches.length);
     }
     changed();
     return GroupMutationResult(
@@ -130,8 +133,9 @@ class PreviewStore implements GroupMutations {
   @override
   Future<GroupMutationResult> renameGroup(
     String sourceName,
-    String targetName,
-  ) async {
+    String targetName, {
+    GroupMutationProgress? onProgress,
+  }) async {
     final result = await applyContactGroupChanges([
       for (final contact in [...contacts])
         if (contact.groups.contains(sourceName))
@@ -140,17 +144,19 @@ class PreviewStore implements GroupMutations {
             removeGroups: [sourceName],
             addGroups: [targetName],
           ),
-    ]);
+    ], onProgress: onProgress);
     return result.copyWith(sourceName: sourceName, targetName: targetName);
   }
 
   @override
-  Future<GroupMutationResult> deleteGroup(String name) =>
-      applyContactGroupChanges([
-        for (final contact in [...contacts])
-          if (contact.groups.contains(name))
-            ContactGroupPatch(contactId: contact.id, removeGroups: [name]),
-      ]);
+  Future<GroupMutationResult> deleteGroup(
+    String name, {
+    GroupMutationProgress? onProgress,
+  }) => applyContactGroupChanges([
+    for (final contact in [...contacts])
+      if (contact.groups.contains(name))
+        ContactGroupPatch(contactId: contact.id, removeGroups: [name]),
+  ], onProgress: onProgress);
 }
 
 /// Implements preferences without constructing a platform-backed instance.

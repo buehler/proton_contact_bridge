@@ -6,8 +6,11 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 
 	"proton_go_api_bridge/native/contacts"
+
+	"golang.org/x/sync/errgroup"
 )
 
 type ContactGroupPatch struct {
@@ -29,6 +32,13 @@ type MutationResult struct {
 	CompletedCount      int
 	SourceName          *string
 	TargetName          *string
+}
+
+type MutationProgress func(processed, total uint32)
+
+type contactMutation struct {
+	contactID string
+	update    func([]string) []string
 }
 
 func normalizeGroupNames(names []string) []string {
@@ -72,7 +82,7 @@ func validateGroupNames(names []string) ([]string, error) {
 	return normalizeGroupNames(validated), nil
 }
 
-func (r *GroupRepository) Rename(ctx context.Context, sourceName, targetName string) (*MutationResult, error) {
+func (r *GroupRepository) Rename(ctx context.Context, sourceName, targetName string, onProgress MutationProgress) (*MutationResult, error) {
 	var err error
 	sourceName, err = validateGroupName(sourceName)
 	if err != nil {
@@ -86,7 +96,7 @@ func (r *GroupRepository) Rename(ctx context.Context, sourceName, targetName str
 		return nil, fmt.Errorf("source and target group names are the same")
 	}
 
-	return r.mutateGroup(ctx, sourceName, &targetName, func(current []string) []string {
+	return r.mutateGroup(ctx, sourceName, &targetName, onProgress, func(current []string) []string {
 		for i, name := range current {
 			if name == sourceName {
 				current[i] = targetName
@@ -96,20 +106,20 @@ func (r *GroupRepository) Rename(ctx context.Context, sourceName, targetName str
 	})
 }
 
-func (r *GroupRepository) Delete(ctx context.Context, name string) (*MutationResult, error) {
+func (r *GroupRepository) Delete(ctx context.Context, name string, onProgress MutationProgress) (*MutationResult, error) {
 	name, err := validateGroupName(name)
 	if err != nil {
 		return nil, err
 	}
 
-	return r.mutateGroup(ctx, name, nil, func(current []string) []string {
+	return r.mutateGroup(ctx, name, nil, onProgress, func(current []string) []string {
 		return slices.DeleteFunc(current, func(group string) bool {
 			return group == name
 		})
 	})
 }
 
-func (r *GroupRepository) mutateGroup(ctx context.Context, sourceName string, targetName *string, mutate func([]string) []string) (*MutationResult, error) {
+func (r *GroupRepository) mutateGroup(ctx context.Context, sourceName string, targetName *string, onProgress MutationProgress, mutate func([]string) []string) (*MutationResult, error) {
 	result := &MutationResult{SourceName: &sourceName, TargetName: targetName}
 	contacts.ContactWriteMu.Lock()
 	defer contacts.ContactWriteMu.Unlock()
@@ -118,19 +128,19 @@ func (r *GroupRepository) mutateGroup(ctx context.Context, sourceName string, ta
 	if err != nil {
 		return nil, err
 	}
-	result.RequestedCount = len(members)
-
-	contactRepo := contacts.NewContactRepository()
-	for _, member := range members {
-		result.applyContact(ctx, contactRepo, member.ID, func(categories []string) []string {
-			return mutate(normalizeGroupNames(categories))
-		})
+	mutations := make([]contactMutation, 0, len(members))
+	update := func(categories []string) []string {
+		return mutate(normalizeGroupNames(categories))
 	}
+	for _, member := range members {
+		mutations = append(mutations, contactMutation{contactID: member.ID, update: update})
+	}
+	runContactMutations(ctx, result, mutations, onProgress)
 	return result, nil
 }
 
-func (r *GroupRepository) ApplyContactGroupChanges(ctx context.Context, patches []ContactGroupPatch) (*MutationResult, error) {
-	normalized := make([]ContactGroupPatch, 0, len(patches))
+func (r *GroupRepository) ApplyContactGroupChanges(ctx context.Context, patches []ContactGroupPatch, onProgress MutationProgress) (*MutationResult, error) {
+	mutations := make([]contactMutation, 0, len(patches))
 	seenIDs := make(map[string]struct{}, len(patches))
 	for _, patch := range patches {
 		patch.ContactID = strings.TrimSpace(patch.ContactID)
@@ -156,43 +166,77 @@ func (r *GroupRepository) ApplyContactGroupChanges(ctx context.Context, patches 
 				return nil, fmt.Errorf("contact %s both adds and removes group %s", patch.ContactID, add)
 			}
 		}
-		normalized = append(normalized, patch)
-	}
-
-	result := &MutationResult{RequestedCount: len(normalized)}
-	contacts.ContactWriteMu.Lock()
-	defer contacts.ContactWriteMu.Unlock()
-
-	contactRepo := contacts.NewContactRepository()
-	for _, patch := range normalized {
 		remove := make(map[string]struct{}, len(patch.RemoveGroups))
 		for _, name := range patch.RemoveGroups {
 			remove[name] = struct{}{}
 		}
-		result.applyContact(ctx, contactRepo, patch.ContactID, func(categories []string) []string {
-			next := make([]string, 0, len(categories)+len(patch.AddGroups))
-			for _, name := range normalizeGroupNames(categories) {
-				if _, removed := remove[name]; !removed {
-					next = append(next, name)
+		mutations = append(mutations, contactMutation{
+			contactID: patch.ContactID,
+			update: func(categories []string) []string {
+				next := make([]string, 0, len(categories)+len(patch.AddGroups))
+				for _, name := range normalizeGroupNames(categories) {
+					if _, removed := remove[name]; !removed {
+						next = append(next, name)
+					}
 				}
-			}
-			return normalizeGroupNames(append(next, patch.AddGroups...))
+				return normalizeGroupNames(append(next, patch.AddGroups...))
+			},
 		})
 	}
+
+	result := &MutationResult{}
+	contacts.ContactWriteMu.Lock()
+	defer contacts.ContactWriteMu.Unlock()
+	runContactMutations(ctx, result, mutations, onProgress)
 	return result, nil
 }
 
-func (result *MutationResult) applyContact(ctx context.Context, repo *contacts.ContactRepository, contactID string, mutate func([]string) []string) {
-	changed, err := repo.UpdateCategories(ctx, contactID, mutate)
-	if err != nil {
-		slog.ErrorContext(ctx, "failed to update contact groups", slog.String("contact_id", contactID), slog.Any("error", err))
-		result.FailedContacts = append(result.FailedContacts, ContactFailure{ContactID: contactID, Message: err.Error()})
-		return
+// The caller holds the contact write lock for the batch.
+func runContactMutations(ctx context.Context, result *MutationResult, mutations []contactMutation, onProgress MutationProgress) {
+	result.RequestedCount = len(mutations)
+	total := uint32(len(mutations))
+	if onProgress != nil {
+		onProgress(0, total)
 	}
-	if changed {
-		result.ChangedContactIDs = append(result.ChangedContactIDs, contactID)
-	} else {
-		result.UnchangedContactIDs = append(result.UnchangedContactIDs, contactID)
+
+	type contactOutcome struct {
+		changed bool
+		err     error
 	}
-	result.CompletedCount++
+	outcomes := make([]contactOutcome, len(mutations))
+	repo := contacts.NewContactRepository()
+	var workers errgroup.Group
+	workers.SetLimit(contacts.MaxConcurrentContactOperations)
+	var progressMu sync.Mutex
+	var processed uint32
+
+	for i, mutation := range mutations {
+		workers.Go(func() error {
+			changed, err := repo.UpdateCategories(ctx, mutation.contactID, mutation.update)
+			outcomes[i] = contactOutcome{changed: changed, err: err}
+			if onProgress != nil {
+				progressMu.Lock()
+				processed++
+				onProgress(processed, total)
+				progressMu.Unlock()
+			}
+			return nil
+		})
+	}
+	_ = workers.Wait()
+
+	for i, outcome := range outcomes {
+		contactID := mutations[i].contactID
+		if outcome.err != nil {
+			slog.ErrorContext(ctx, "failed to update contact groups", slog.String("contact_id", contactID), slog.Any("error", outcome.err))
+			result.FailedContacts = append(result.FailedContacts, ContactFailure{ContactID: contactID, Message: outcome.err.Error()})
+			continue
+		}
+		if outcome.changed {
+			result.ChangedContactIDs = append(result.ChangedContactIDs, contactID)
+		} else {
+			result.UnchangedContactIDs = append(result.UnchangedContactIDs, contactID)
+		}
+		result.CompletedCount++
+	}
 }

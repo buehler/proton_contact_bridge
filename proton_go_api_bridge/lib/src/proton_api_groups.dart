@@ -34,33 +34,47 @@ extension GroupsApi on ProtonApi {
 
   Future<GroupMutationResult> renameGroup(
     String sourceName,
-    String targetName,
-  ) => _executeGroupMutation(
+    String targetName, {
+    GroupMutationProgress? onProgress,
+  }) => _executeGroupMutation(
     c.Groups(
       renameGroup: c.Groups_RenameGroup(
         sourceName: sourceName,
         targetName: targetName,
       ),
     ),
+    onProgress,
   );
 
-  Future<GroupMutationResult> deleteGroup(String name) => _executeGroupMutation(
+  Future<GroupMutationResult> deleteGroup(
+    String name, {
+    GroupMutationProgress? onProgress,
+  }) => _executeGroupMutation(
     c.Groups(deleteGroup: c.Groups_DeleteGroup(name: name)),
+    onProgress,
   );
 
   Future<GroupMutationResult> applyContactGroupChanges(
-    List<ContactGroupPatch> patches,
-  ) => _executeGroupMutation(
+    List<ContactGroupPatch> patches, {
+    GroupMutationProgress? onProgress,
+  }) => _executeGroupMutation(
     c.Groups(
       applyContactGroupChanges: c.Groups_ApplyContactGroupChanges(
         patches: patches.map((patch) => patch.toProto()),
       ),
     ),
+    onProgress,
   );
 }
 
-Future<GroupMutationResult> _executeGroupMutation(c.Groups groups) async {
-  final result = await executeCommand(Command(groups: groups));
+Future<GroupMutationResult> _executeGroupMutation(
+  c.Groups groups,
+  GroupMutationProgress? onProgress,
+) async {
+  final result = await executeCommand(
+    Command(groups: groups),
+    onProgress: onProgress,
+  );
   if (!result.hasGroups() || !result.groups.hasMutation()) {
     throw ApiException('Unexpected group mutation response');
   }

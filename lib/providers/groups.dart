@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:proton_contact_bridge/providers/proton.dart';
+import 'package:proton_contact_bridge/providers/wakelock.dart';
 import 'package:proton_go_api_bridge/models/contacts/contact.dart';
 import 'package:proton_go_api_bridge/models/groups/group.dart';
+import 'package:proton_go_api_bridge/models/groups/group_mutation.dart';
 import 'package:proton_go_api_bridge/proton_go_api_bridge.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:proton_go_api_bridge/models/groups/group_mutation.dart';
 
 part 'groups.g.dart';
 
@@ -34,33 +33,55 @@ Future<List<Contact>> groupContacts(
 
 /// Replaceable group commands, shared by list and detail page compositions.
 abstract interface class GroupMutations {
-  Future<GroupMutationResult> renameGroup(String sourceName, String targetName);
-  Future<GroupMutationResult> deleteGroup(String name);
+  Future<GroupMutationResult> renameGroup(
+    String sourceName,
+    String targetName, {
+    GroupMutationProgress? onProgress,
+  });
+  Future<GroupMutationResult> deleteGroup(
+    String name, {
+    GroupMutationProgress? onProgress,
+  });
   Future<GroupMutationResult> applyContactGroupChanges(
-    List<ContactGroupPatch> patches,
-  );
+    List<ContactGroupPatch> patches, {
+    GroupMutationProgress? onProgress,
+  });
 }
 
-@riverpod
-GroupMutations groupMutations(Ref ref) =>
-    _ApiGroupMutations(() => ref.read(protonApiProvider.future));
+@Riverpod(keepAlive: true)
+GroupMutations groupMutations(Ref ref) => _ApiGroupMutations(ref);
 
 class _ApiGroupMutations implements GroupMutations {
-  _ApiGroupMutations(this.api);
-  final Future<ProtonApi> Function() api;
+  _ApiGroupMutations(this._ref);
+  final Ref _ref;
 
   @override
   Future<GroupMutationResult> renameGroup(
     String sourceName,
-    String targetName,
-  ) async => (await api()).renameGroup(sourceName, targetName);
+    String targetName, {
+    GroupMutationProgress? onProgress,
+  }) => _run(
+    (api) => api.renameGroup(sourceName, targetName, onProgress: onProgress),
+  );
 
   @override
-  Future<GroupMutationResult> deleteGroup(String name) async =>
-      (await api()).deleteGroup(name);
+  Future<GroupMutationResult> deleteGroup(
+    String name, {
+    GroupMutationProgress? onProgress,
+  }) => _run((api) => api.deleteGroup(name, onProgress: onProgress));
 
   @override
   Future<GroupMutationResult> applyContactGroupChanges(
-    List<ContactGroupPatch> patches,
-  ) async => (await api()).applyContactGroupChanges(patches);
+    List<ContactGroupPatch> patches, {
+    GroupMutationProgress? onProgress,
+  }) => _run(
+    (api) => api.applyContactGroupChanges(patches, onProgress: onProgress),
+  );
+
+  Future<GroupMutationResult> _run(
+    Future<GroupMutationResult> Function(ProtonApi api) execute,
+  ) => _ref.read(wakelockProvider.notifier).runWithGroupMutation(() async {
+    final api = await _ref.read(protonApiProvider.future);
+    return execute(api);
+  });
 }

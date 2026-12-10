@@ -11,6 +11,7 @@ import (
 	"proton_go_api_bridge/native/utils"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/ProtonMail/go-proton-api"
 	"github.com/ProtonMail/gopenpgp/v2/crypto"
@@ -87,6 +88,9 @@ func createContact(ctx context.Context, contactCard vcard.Card) (*models.Contact
 }
 
 type ContactUpdateFunc func(card vcard.Card) (bool, error)
+
+// Group mutations can update contacts concurrently. SQLite has one writer.
+var contactUpdatePersistenceMu sync.Mutex
 
 func updateContact(ctx context.Context, contactID string, update ContactUpdateFunc) (*models.Contact, error) {
 	slog.InfoContext(ctx, "Update contact in database and on API", slog.String("contact_id", contactID))
@@ -185,6 +189,8 @@ func updateContact(ctx context.Context, contactID string, update ContactUpdateFu
 		return strings.TrimSpace(group) == ""
 	})
 
+	contactUpdatePersistenceMu.Lock()
+	defer contactUpdatePersistenceMu.Unlock()
 	err = database.Instance.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Omit("Cards").Save(&c).Error; err != nil {
 			slog.ErrorContext(ctx, "Failed to save contact in database", slog.String("contact_id", contactID), slog.Any("error", err))

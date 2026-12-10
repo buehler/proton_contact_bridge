@@ -181,10 +181,10 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
   Future<void> _removeContacts(List<String> ids) => _runMutation(
     description: 'Removing contacts from group',
     failureLabel: 'remove contacts from group',
-    execute: (api) => api.applyContactGroupChanges([
+    execute: (api, onProgress) => api.applyContactGroupChanges([
       for (final id in ids)
         ContactGroupPatch(contactId: id, removeGroups: [_groupName]),
-    ]),
+    ], onProgress: onProgress),
     retry: (result) => _removeContacts([
       for (final failure in result.failedContacts) failure.contactId,
     ]),
@@ -262,7 +262,8 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
   Future<void> _rename(String targetName) => _runMutation(
     description: 'Renaming group',
     failureLabel: 'rename group',
-    execute: (api) => api.renameGroup(_groupName, targetName),
+    execute: (api, onProgress) =>
+        api.renameGroup(_groupName, targetName, onProgress: onProgress),
     retry: (_) => _rename(targetName),
     onComplete: (result) {
       if (result.requestedCount == 0) {
@@ -278,7 +279,8 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
   Future<void> _delete() => _runMutation(
     description: 'Deleting group',
     failureLabel: 'delete group',
-    execute: (api) => api.deleteGroup(_groupName),
+    execute: (api, onProgress) =>
+        api.deleteGroup(_groupName, onProgress: onProgress),
     retry: (_) => _delete(),
     onComplete: (_) => context.go('/groups'),
   );
@@ -286,7 +288,11 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
   Future<void> _runMutation({
     required String description,
     required String failureLabel,
-    required Future<GroupMutationResult> Function(GroupMutations api) execute,
+    required Future<GroupMutationResult> Function(
+      GroupMutations api,
+      GroupMutationProgress onProgress,
+    )
+    execute,
     required Future<void> Function(GroupMutationResult result) retry,
     void Function(GroupMutationResult result)? onPartial,
     required FutureOr<void> Function(GroupMutationResult result) onComplete,
@@ -301,35 +307,51 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
 
     setState(() => _isMutating = true);
     final navigator = Navigator.of(context, rootNavigator: true);
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => PopScope(
-          canPop: false,
-          child: AlertDialog(
-            backgroundColor: dialogContext.theme.surface,
-            contentPadding: EdgeInsets.all(dialogContext.theme.spaceLg),
-            content: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const KinCryptActivityIndicator(size: 24),
-                SizedBox(width: dialogContext.theme.spaceLg),
-                Expanded(child: KinCryptText(description)),
-              ],
-            ),
+    final progress = ValueNotifier<(int, int)?>(null);
+    final dialog = DialogRoute<void>(
+      context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: dialogContext.theme.surface,
+          contentPadding: EdgeInsets.all(dialogContext.theme.spaceLg),
+          content: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const KinCryptActivityIndicator(size: 24),
+              SizedBox(width: dialogContext.theme.spaceLg),
+              Expanded(
+                child: ValueListenableBuilder(
+                  valueListenable: progress,
+                  child: KinCryptText(description),
+                  builder: (context, count, title) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title!,
+                      if (count case (final processed, final total))
+                        KinCryptLabel('$processed / $total contacts processed'),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
+    unawaited(navigator.push(dialog));
 
     GroupMutationResult? result;
     Object? error;
     try {
       final api = ref.read(groupMutationsProvider);
-      result = await execute(api);
+      result = await execute(
+        api,
+        (processed, total) => progress.value = (processed, total),
+      );
       if (mounted) {
         ref.invalidate(allGroupsProvider);
         ref.invalidate(groupContactsProvider);
@@ -349,7 +371,14 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
     } catch (caught) {
       error = caught;
     } finally {
-      if (navigator.mounted) navigator.pop();
+      if (navigator.mounted && dialog.isActive) {
+        if (dialog.isCurrent) {
+          navigator.pop();
+        } else {
+          navigator.removeRoute(dialog);
+        }
+      }
+      unawaited(dialog.completed.then((_) => progress.dispose()));
       if (mounted) setState(() => _isMutating = false);
     }
 

@@ -6,6 +6,9 @@ import 'package:proton_go_api_bridge/src/protobuf/results/results.pb.dart'
 
 part 'group_mutation.freezed.dart';
 
+/// Reports finished contact attempts, including unchanged contacts and failures.
+typedef GroupMutationProgress = void Function(int processed, int total);
+
 @freezed
 sealed class ContactGroupPatch with _$ContactGroupPatch {
   const ContactGroupPatch._();

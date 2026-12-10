@@ -50,6 +50,8 @@ type syncRun struct {
 
 var Instance = newContactSyncer()
 
+const MaxConcurrentContactOperations = 5
+
 // ContactWriteMu serializes contact writes and sync with group mutations.
 var ContactWriteMu sync.Mutex
 
@@ -299,7 +301,7 @@ func (s *ContactSyncer) fullSync(ctx context.Context, state *models.SyncState) e
 	processed := uint32(0)
 
 	g, fetchCtx := errgroup.WithContext(ctx)
-	g.SetLimit(5) // limit the number of concurrent fetch.
+	g.SetLimit(MaxConcurrentContactOperations)
 	var progressMu sync.Mutex
 
 	for i, contact := range protonContacts {

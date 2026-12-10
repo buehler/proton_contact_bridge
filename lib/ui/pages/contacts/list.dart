@@ -301,31 +301,42 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
 
     setState(() => _isMutating = true);
     final navigator = Navigator.of(context, rootNavigator: true);
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => PopScope(
-          canPop: false,
-          child: AlertDialog(
-            backgroundColor: dialogContext.theme.surface,
-            contentPadding: EdgeInsets.all(dialogContext.theme.spaceLg),
-            content: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const KinCryptActivityIndicator(size: 24),
-                SizedBox(width: dialogContext.theme.spaceLg),
-                const Expanded(
-                  child: KinCryptText('Adding contacts to groups'),
+    final progress = ValueNotifier<(int, int)?>(null);
+    final dialog = DialogRoute<void>(
+      context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: dialogContext.theme.surface,
+          contentPadding: EdgeInsets.all(dialogContext.theme.spaceLg),
+          content: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const KinCryptActivityIndicator(size: 24),
+              SizedBox(width: dialogContext.theme.spaceLg),
+              Expanded(
+                child: ValueListenableBuilder(
+                  valueListenable: progress,
+                  child: const KinCryptText('Adding contacts to groups'),
+                  builder: (context, count, title) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title!,
+                      if (count case (final processed, final total))
+                        KinCryptLabel('$processed / $total contacts processed'),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
+    unawaited(navigator.push(dialog));
 
     GroupMutationResult? result;
     Object? error;
@@ -334,7 +345,7 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
       result = await api.applyContactGroupChanges([
         for (final id in ids)
           ContactGroupPatch(contactId: id, addGroups: names),
-      ]);
+      ], onProgress: (processed, total) => progress.value = (processed, total));
       if (mounted) {
         ref.invalidate(allGroupsProvider);
         ref.invalidate(groupContactsProvider);
@@ -354,7 +365,14 @@ class _ContactsPageState extends ConsumerState<ContactsPage> {
     } catch (caught) {
       error = caught;
     } finally {
-      if (navigator.mounted) navigator.pop();
+      if (navigator.mounted && dialog.isActive) {
+        if (dialog.isCurrent) {
+          navigator.pop();
+        } else {
+          navigator.removeRoute(dialog);
+        }
+      }
+      unawaited(dialog.completed.then((_) => progress.dispose()));
       if (mounted) setState(() => _isMutating = false);
     }
 

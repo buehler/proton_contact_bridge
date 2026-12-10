@@ -8,6 +8,14 @@ typedef struct {
     unsigned char* data;
     int len;
 } GoByteBuffer;
+
+typedef void (*CommandProgressCallback)(uint32_t processed, uint32_t total);
+
+static inline void callCommandProgressCallback(
+    CommandProgressCallback callback, uint32_t processed, uint32_t total
+) {
+    callback(processed, total);
+}
 */
 import "C"
 import (
@@ -28,6 +36,20 @@ import (
 
 //export ExecuteCommand
 func ExecuteCommand(rawCmd C.GoByteBuffer) C.GoByteBuffer {
+	return executeRawCommand(rawCmd, nil)
+}
+
+//export ExecuteCommandWithProgress
+func ExecuteCommandWithProgress(rawCmd C.GoByteBuffer, callback C.CommandProgressCallback) C.GoByteBuffer {
+	if callback == nil {
+		return ExecuteCommand(rawCmd)
+	}
+	return executeRawCommand(rawCmd, func(processed, total uint32) {
+		C.callCommandProgressCallback(callback, C.uint32_t(processed), C.uint32_t(total))
+	})
+}
+
+func executeRawCommand(rawCmd C.GoByteBuffer, onProgress func(uint32, uint32)) C.GoByteBuffer {
 	if rawCmd.data == nil || rawCmd.len <= 0 {
 		return C.GoByteBuffer{data: nil, len: 0}
 	}
@@ -58,7 +80,7 @@ func ExecuteCommand(rawCmd C.GoByteBuffer) C.GoByteBuffer {
 		return wrapError(err)
 	}
 
-	result, err := executeCommand(ctx, cmd)
+	result, err := executeCommand(ctx, cmd, onProgress)
 	if err != nil {
 		return wrapError(err)
 	}
