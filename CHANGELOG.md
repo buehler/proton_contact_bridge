@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.2.0](https://github.com/buehler/proton_contact_bridge/compare/v1.1.0...v1.2.0) (2026-12-11)
+
+
+### Features
+
+* add group edit functions ([53b7b71](https://github.com/buehler/proton_contact_bridge/commit/53b7b71b3e437286a1edc607a89f66b6270a7954))
+* **calendar:** sync birthdays and anniversaries ([d3bf430](https://github.com/buehler/proton_contact_bridge/commit/d3bf4306fb3eb5ba37df5d7dc5ebba8de1dd1619))
+* **groups:** allow add contact directly from group ([fc44905](https://github.com/buehler/proton_contact_bridge/commit/fc449051757b1423b0609475bc75e4ac45a20bb7))
+* **groups:** show progress for parallel mutations ([2509a80](https://github.com/buehler/proton_contact_bridge/commit/2509a80ec8f7547cb87038b491843a1dbeb56b84))
+* **settings:** show about information ([f9a716d](https://github.com/buehler/proton_contact_bridge/commit/f9a716d85bff538dbf0e44b2e327ce3654bc43c5))
+* **sync:** add reset db and force sync buttons ([ca701bd](https://github.com/buehler/proton_contact_bridge/commit/ca701bd075d68484972e0ef7260f7cc1358ae0f7))
+* **sync:** parallelize the sync with limit 5 ([b35eacc](https://github.com/buehler/proton_contact_bridge/commit/b35eacc4d4ffe900a2eba65726900c082e37772e))
+* **sync:** show sync progress (x/y synced) ([6fb0142](https://github.com/buehler/proton_contact_bridge/commit/6fb0142ac95c296836ef09d0d7de78406470370c))
+
+
+### Bug Fixes
+
+* **auth:** focus and auto-submit login OTP ([7fe609c](https://github.com/buehler/proton_contact_bridge/commit/7fe609cb664ac51381e699cabac1324fe639d089))
+* dart analyzer version ([f783c4c](https://github.com/buehler/proton_contact_bridge/commit/f783c4cc7fa5feaf81d7c4315cbcacda6a3106ba))
+* header name in logs ([41bf2b2](https://github.com/buehler/proton_contact_bridge/commit/41bf2b2788addc8655fe0a118a7a3cd14cfd2405))
+* pin dependencies in native lib ([605a335](https://github.com/buehler/proton_contact_bridge/commit/605a335316ad908c9c102758627d9534a1a2b73b))
+* **sync:** allow sync with empty contacts ([bb9e3dc](https://github.com/buehler/proton_contact_bridge/commit/bb9e3dc5801189fc2dae8946900f2094534409b8))
+* **ui:** apply Kincrypt switch colors ([82d85d0](https://github.com/buehler/proton_contact_bridge/commit/82d85d0ab46fdb711067cc204355b1f05f306fca))
+* **ui:** correct Apple header contrast and spacing ([6248948](https://github.com/buehler/proton_contact_bridge/commit/6248948805eeafbef5ddeac925d0c0d5b6ebb479))
+* **ui:** human verification allows more space ([8b4d45f](https://github.com/buehler/proton_contact_bridge/commit/8b4d45f1d343e006c840f80ec9ac7ace68566894))
+* **ui:** theme modal bottom sheet backgrounds ([b20b0a5](https://github.com/buehler/proton_contact_bridge/commit/b20b0a5ef43e1fddec31abc0d4dd8c2db3766030))
+
 ## [1.1.0](https://github.com/buehler/proton_contact_bridge/compare/v1.0.0...v1.1.0) (2026-09-29)
 
 
