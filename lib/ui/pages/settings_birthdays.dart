@@ -112,6 +112,7 @@ class _BirthdaySyncSectionState extends ConsumerState<_BirthdaySyncSection> {
         context: context,
         isScrollControlled: true,
         backgroundColor: context.theme.surface,
+        clipBehavior: Clip.antiAlias,
         builder: (context) => SafeArea(
           top: false,
           child: FractionallySizedBox(
