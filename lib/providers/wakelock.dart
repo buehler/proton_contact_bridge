@@ -1,11 +1,17 @@
 import 'dart:async';
 
 import 'package:logging/logging.dart';
-import 'package:proton_contact_bridge/providers/sync.dart';
+import 'package:proton_contact_bridge/providers/proton.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 part 'wakelock.g.dart';
+
+@riverpod
+Stream<bool> nativeSyncActive(Ref ref) async* {
+  final api = await ref.watch(protonApiProvider.future);
+  yield* api.syncActiveStream;
+}
 
 @Riverpod(keepAlive: true)
 class Wakelock extends _$Wakelock {
@@ -16,14 +22,11 @@ class Wakelock extends _$Wakelock {
 
   @override
   bool build() {
-    _syncRunning =
-        ref.read(contactSyncStateProvider).value == ContactSyncState.running;
-    ref.listen(contactSyncStateProvider, (_, next) {
-      _syncRunning = next.value == ContactSyncState.running;
+    ref.listen(nativeSyncActiveProvider, (_, next) {
+      _syncRunning = next.value ?? false;
       unawaited(_update());
-    });
+    }, fireImmediately: true);
 
-    if (_syncRunning) unawaited(_update());
     return false;
   }
 

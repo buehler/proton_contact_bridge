@@ -25,6 +25,7 @@ final class ProtonApi {
   );
   final _contactSyncProgressController =
       BehaviorSubject<ContactSyncProgress>.seeded(ContactSyncProgress(0, 0));
+  final _syncActivityController = BehaviorSubject<bool>();
 
   Stream<AuthState> get authStateStream => _authController.stream;
   Stream<ContactSyncState> get contactSyncStateStream =>
@@ -32,11 +33,15 @@ final class ProtonApi {
   Stream<ContactSyncProgress> get contactSyncProgressStream =>
       _contactSyncProgressController.stream;
 
+  /// Whether contact sync or birthday calendar work is active.
+  Stream<bool> get syncActiveStream => _syncActivityController.stream;
+
   late final int _registrationId;
   late final NativeCallable<ContactSyncStateCallbackFunction>
   _syncStateListener;
   late final NativeCallable<ContactSyncProgressCallbackFunction>
   _syncProgressListener;
+  late final NativeCallable<SyncActivityCallbackFunction> _syncActivityListener;
   bool _disposed = false;
 
   ProtonApi(String databaseBasePath) {
@@ -62,6 +67,10 @@ final class ProtonApi {
       _contactSyncProgressController.add(syncProgress);
     });
 
+    _syncActivityListener = NativeCallable.listener((int active) {
+      if (!_disposed) _syncActivityController.add(active != 0);
+    });
+
     RegisterContactSyncStateCallback(
       _registrationId,
       _syncStateListener.nativeFunction,
@@ -70,6 +79,10 @@ final class ProtonApi {
       _registrationId,
       _syncProgressListener.nativeFunction,
     );
+    RegisterSyncActivityCallback(
+      _registrationId,
+      _syncActivityListener.nativeFunction,
+    );
   }
 
   void dispose() {
@@ -77,8 +90,11 @@ final class ProtonApi {
     _disposed = true;
     UnregisterContactSyncStateCallback(_registrationId);
     UnregisterContactSyncProgressCallback(_registrationId);
+    UnregisterSyncActivityCallback(_registrationId);
     _syncStateListener.close();
     _syncProgressListener.close();
+    _syncActivityListener.close();
+    unawaited(_syncActivityController.close());
   }
 
   void reset() {

@@ -110,7 +110,7 @@ class ProtonContactBridgeApp extends ConsumerWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(wakelockProvider);
+    ref.watch(wakelockProvider.notifier);
     ref.watch(syncStatusProviderInvalidationProvider);
     ref.watch(syncTriggerProvider);
 

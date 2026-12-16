@@ -14,6 +14,7 @@ import (
 	"proton_go_api_bridge/native/auth"
 	"proton_go_api_bridge/native/database"
 	"proton_go_api_bridge/native/database/models"
+	"proton_go_api_bridge/native/syncactivity"
 )
 
 var Instance = &Service{}
@@ -221,6 +222,7 @@ func (s *Service) Queue() {
 		return
 	}
 	s.done = make(chan struct{})
+	syncactivity.Begin()
 	go s.runQueue()
 }
 
@@ -253,6 +255,7 @@ func (s *Service) runQueue() {
 }
 
 func (s *Service) finishLocked() {
+	syncactivity.End()
 	close(s.done)
 	s.done = nil
 	s.pending = false

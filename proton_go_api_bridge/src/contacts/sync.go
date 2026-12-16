@@ -10,6 +10,7 @@ import (
 	"proton_go_api_bridge/native/birthdays"
 	"proton_go_api_bridge/native/database"
 	"proton_go_api_bridge/native/database/models"
+	"proton_go_api_bridge/native/syncactivity"
 	"proton_go_api_bridge/native/utils"
 	"slices"
 	"strings"
@@ -134,6 +135,7 @@ func (s *ContactSyncer) startLocked(foreground bool) *syncRun {
 	run := &syncRun{done: make(chan struct{}), foreground: foreground}
 	s.activeRun = run
 	s.state, s.syncError = ContactSyncStateRunning, nil
+	syncactivity.Begin()
 	s.notifyState(ContactSyncStateRunning)
 	go s.syncContacts(run)
 	return run
@@ -150,8 +152,10 @@ func (s *ContactSyncer) finish(run *syncRun, err error, snapshotReady bool) {
 		s.state = ContactSyncStateError
 	}
 	if run.foreground && snapshotReady {
+		// Queue claims sync activity before the contact run releases it.
 		birthdays.Instance.Queue()
 	}
+	syncactivity.End()
 	s.notifyState(s.state)
 	close(run.done)
 }
